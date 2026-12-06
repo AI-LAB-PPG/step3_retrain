@@ -27,7 +27,7 @@
 
 
 # 데이터 / 결과 폴더도 올리려면 폴더 이름 추가 (예시)
-!/train_selection/train_data_root/
+!/train_selection/train_data_root/**
 !/retrain_model/**
 !/final_test_data/**
 # !/compare_models/**
