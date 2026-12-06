@@ -28,7 +28,7 @@
 
 # 데이터 / 결과 폴더도 올리려면 폴더 이름 추가 (예시)
 !/train_selection/train_data_root/
-!/final_model/**
+!/retrain_model/**
 # !/compare_models/**
 
 # [4] 허용 폴더 안에 있어도 올리지 않을 것 (파이썬/IDE 가 만드는 파일)
