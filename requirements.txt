@@ -1,0 +1,13 @@
+# step3_final_model
+# Python 3.9 이상
+#
+# PyTorch 는 GPU(CUDA) 버전을 쓰려면 아래 줄 대신 https://pytorch.org 의 설치 명령으로 먼저 설치하세요.
+#   예) pip install torch --index-url https://download.pytorch.org/whl/cu121
+
+numpy>=1.21
+pandas>=1.3
+scipy>=1.7            # 필터 / 피크 검출, Wilcoxon 검정
+scikit-learn>=1.0     # GroupKFold, AUC/F1 (train_code.py), 캘브 모델 불러오기
+torch>=1.12           # Causal Transformer 학습 / 추론
+matplotlib>=3.5       # 결과 그래프
+joblib>=1.1           # 캘브 모델(calib_classifier.joblib) 불러오기
