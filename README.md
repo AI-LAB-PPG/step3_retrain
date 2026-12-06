@@ -40,7 +40,7 @@ __*select_train_sessions.py*__ 는 전체 데이터에서 test 셋(과 같은 �
 ```bash
 python select_train_sessions.py --data_root <전체 조각 데이터 폴더> --test_root final_test_data --calib_model <step2 calib_classifier.joblib> --test_module beat_accuracy_real_test.py --rule hybrid --copy_root --outdir train_selection
 ```
-![session overview](figures/session_overview_hybrid.png)
+<img width="1848" height="1968" alt="image" src="https://github.com/user-attachments/assets/df35f34f-70ed-4924-8725-297742b92c56" />
 
 
 ## 3. Train
@@ -63,7 +63,7 @@ python compare_models.py --test_root final_test_data --gt_root <조각 데이터
 ```
 결과 : ```summary_metrics.csv```, ```comparison.csv```, ```session_paired.csv```, ```plots/``` (지표 막대, 차이 forest plot, 세션별 산점도 / 차이, 혼동행렬)
 
-![metrics overview](figures/metrics_overview.png)
+<img width="1950" height="630" alt="image" src="https://github.com/user-attachments/assets/3482af93-0176-4b0b-bbf5-3b69b049681a" />
 
 
 ## Results
