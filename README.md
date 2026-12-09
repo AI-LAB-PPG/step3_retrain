@@ -63,7 +63,8 @@ python compare_models.py --test_root final_test_data --gt_root <조각 데이터
 ```
 결과 : ```summary_metrics.csv```, ```comparison.csv```, ```session_paired.csv```, ```plots/``` (지표 막대, 차이 forest plot, 세션별 산점도 / 차이, 혼동행렬)
 
-<img width="1950" height="630" alt="image" src="https://github.com/user-attachments/assets/3482af93-0176-4b0b-bbf5-3b69b049681a" />
+<img width="1950" height="630" alt="image" src="https://github.com/user-attachments/assets/2b8c280e-5ea8-4f82-bcb5-465e5c13c5e9" />
+
 
 
 ## Results
