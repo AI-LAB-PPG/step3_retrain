@@ -73,9 +73,9 @@ final test 셋 (17명, 31 세션), pooled 지표
 | 단위 | 모델 | Accuracy | Balanced Acc | Recall | Specificity | F1 |
 |---|---|---|---|---|---|---|
 | beat | Step 1 | 70.9 | 65.5 | 51.8 | 79.2 | 52.0 |
-| beat | Step 3 (filtered) | 72.0 | 63.7 | 42.5 | 84.9 | 48.0 |
+| beat | Step 3 (filtered) | 74.6 | 64.7 | 39.3 | 90.0 | 48.5 |
 | chunk | Step 1 | 73.0 | 66.7 | 51.8 | 81.6 | 52.6 |
-| chunk | Step 3 (filtered) | 74.1 | 65.6 | 45.3 | 85.9 | 50.3 |
+| chunk | Step 3 (filtered) | 77.0 | 66.8 | 42.6 | 91.0 | 51.7 |
 
 - balanced accuracy 차이는 beat ```-1.8%p [-8.2, +5.9]```, chunk ```-1.1%p [-9.0, +7.5]``` 로 **통계적으로 차이가 없습니다.**
 - filtered 모델은 무호흡 판단이 더 보수적입니다 (recall ↓, specificity ↑).
