@@ -6,10 +6,16 @@ select_train_sessions.py
 캘브 모델로 워치7 전체 데이터(= final_test_data 제외)의 calibration 품질을 session 단위로 판정해서
 final apnea 모델의 train 후보 session을 뽑는다.
 
+사용 구간 (--max_idx, 기본 3)
+-----------------------------
+base4, base5 / apnea4, apnea5 ... 는 특수자세 구간이라 쓰지 않는다.
+번호가 --max_idx 이하인 baseN / apneaN 만 판정 후보, pair 수, train_data_root 복사에 반영한다.
+(--max_idx 0 이면 제한 없음 = 예전 동작)
+
 판정 방식
 ---------
 1) 후보 calibration
-   session 폴더의 raw/ 안에 있는 cali 파일 + base1..N 파일 전부.
+   session 폴더의 raw/ 안에 있는 cali 파일 + base1..max_idx 파일.
    (train 코드는 baseN을 reference로 쓰고, test는 cali(없으면 base1)를 쓰므로 둘 다 후보로 본다)
 2) 후보 판정
    각 파일 앞 --calib_seconds(기본 90초)로 캘브 feature 계산 -> p_good.
@@ -47,7 +53,8 @@ final apnea 모델의 train 후보 session을 뽑는다.
   plots/candidate_heatmap.png : session x 후보(cali, base1..) p_good 히트맵
   plots/score_hist.png        : 자세별 session 점수 분포 + threshold
   plots/rule_summary.png      : 규칙별(threshold / posture_q) 남는 session, pair 수
-  train_data_root/       : (--copy_root) 포함 session의 raw/ 만 복사한 폴더
+  train_data_root/       : (--copy_root) 포함 session의 raw/ 를 복사한 폴더
+                           (base/apnea 는 번호 <= --max_idx 만 복사, 나머지 파일은 그대로)
                            -> train 코드에 --data_root 로 바로 넣으면 된다
 
 실행 예
@@ -169,19 +176,34 @@ def collect_test_sessions(test_root: str) -> List[str]:
     return sorted(names, key=str.lower)
 
 
-def list_raw_files(raw: Path) -> Dict:
-    cali, base, apnea = [], {}, {}
+def seg_index(name: str) -> Optional[int]:
+    """base3.csv / apnea3.csv -> 3, 그 외 None"""
+    m = BASE_FILE_RE.match(name) or APNEA_FILE_RE.match(name)
+    return int(m.group(1)) if m else None
+
+
+def use_file(name: str, max_idx: int) -> bool:
+    """baseN / apneaN 은 N <= max_idx 일 때만 사용 (max_idx <= 0 이면 제한 없음). 그 외 파일은 항상 True."""
+    k = seg_index(name)
+    return k is None or max_idx <= 0 or k <= max_idx
+
+
+def list_raw_files(raw: Path, max_idx: int = 0) -> Dict:
+    cali, base, apnea, skipped = [], {}, {}, []
     for f in sorted(raw.iterdir()):
         if not f.is_file():
             continue
         n = f.name
+        if not use_file(n, max_idx):
+            skipped.append(n)
+            continue
         if CALI_FILE_RE.match(n):
             cali.append(f)
         elif BASE_FILE_RE.match(n):
             base[int(BASE_FILE_RE.match(n).group(1))] = f
         elif APNEA_FILE_RE.match(n):
             apnea[int(APNEA_FILE_RE.match(n).group(1))] = f
-    return {"cali": cali, "base": base, "apnea": apnea}
+    return {"cali": cali, "base": base, "apnea": apnea, "skipped": skipped}
 
 
 # ============================================================
@@ -508,14 +530,28 @@ def make_plots(s: pd.DataFrame, cand: pd.DataFrame, thr: float, args, out: Path)
     print(f"[PLOT] {pdir.resolve()}")
 
 
-def copy_root(s: pd.DataFrame, inc_col: str, raw_dirs: Dict[str, Path], dst: Path, overwrite: bool):
+def copy_root(s: pd.DataFrame, inc_col: str, raw_dirs: Dict[str, Path], dst: Path, overwrite: bool,
+              max_idx: int = 0):
+    """포함 session의 raw/ 복사. baseN/apneaN 은 N <= max_idx 만 (특수자세 base4/5 등 제외)."""
     if dst.exists():
         if not overwrite:
             raise SystemExit(f"[ERROR] {dst} 가 이미 있습니다. --overwrite 로 덮어쓰거나 다른 --outdir 를 쓰세요.")
         shutil.rmtree(dst)
     dst.mkdir(parents=True)
+    n_skip = 0
     for sess in s.loc[s[inc_col], "session"]:
-        shutil.copytree(raw_dirs[sess], dst / sess / "raw")
+        src = raw_dirs[sess]
+        out_raw = dst / sess / "raw"
+        out_raw.mkdir(parents=True)
+        for f in sorted(src.iterdir()):
+            if not f.is_file():
+                continue
+            if use_file(f.name, max_idx):
+                shutil.copy2(f, out_raw / f.name)
+            else:
+                n_skip += 1
+    print(f"[COPY] {dst}: session {int(s[inc_col].sum())}개"
+          + (f", base/apnea 번호 > {max_idx} 파일 {n_skip}개 제외" if max_idx > 0 else ""))
 
 
 def main():
@@ -529,6 +565,8 @@ def main():
     ap.add_argument("--threshold", type=float, default=None, help="캘브 threshold (기본: 학습 때 값)")
     ap.add_argument("--calib_seconds", type=float, default=90.0, help="각 후보 파일 앞 몇 초로 판정할지 (학습 = 90)")
     ap.add_argument("--no_cali_candidate", action="store_true", help="cali 파일은 후보에서 빼고 baseN만 사용")
+    ap.add_argument("--max_idx", type=int, default=3,
+                    help="baseN/apneaN 중 N <= max_idx 만 사용 (기본 3: base4/5 등 특수자세 제외). 0 = 제한 없음")
     ap.add_argument("--agg", choices=["median", "mean", "vote"], default="median", help="session 점수 (기본 median)")
     ap.add_argument("--rule", choices=["threshold", "posture_q", "hybrid"], default="posture_q",
                     help="최종 include(train_sessions.txt, train_data_root)에 쓸 규칙. 세 규칙 결과는 항상 모두 저장")
@@ -580,8 +618,12 @@ def main():
 
     # ---- 판정 ----
     cand_rows, sess_rows, ref_quality = [], [], {}
+    n_skipped_files = 0
+    if args.max_idx > 0:
+        print(f"[DATA] base/apnea 는 1~{args.max_idx} 번만 사용 (그 이후 번호는 특수자세 -> 판정/pair/복사 모두 제외)")
     for i, sess in enumerate(todo, 1):
-        files = list_raw_files(raw_dirs[sess])
+        files = list_raw_files(raw_dirs[sess], args.max_idx)
+        n_skipped_files += len(files["skipped"])
         pairs = sorted(set(files["base"]) & set(files["apnea"]))
         cands: List[Tuple[str, Path]] = []
         if not args.no_cali_candidate:
@@ -598,6 +640,7 @@ def main():
         sess_rows.append({"session": sess, "person_id": person_of(sess), "name": name_of(sess),
                           "posture": posture_of(sess), "has_cali": bool(files["cali"]),
                           "n_base": len(files["base"]), "n_apnea": len(files["apnea"]), "n_pairs": len(pairs),
+                          "skipped_files": ";".join(files["skipped"]),
                           **sc})
         ref_quality[sess] = {r["cand"]: {"p_good": None if not np.isfinite(r["p_good"]) else round(r["p_good"], 4),
                                          "decision": r["decision"]} for r in recs}
@@ -638,7 +681,8 @@ def main():
     comp.to_csv(out / "rule_comparison.csv", index=False, encoding="utf-8-sig")
     summary = {"config": vars(args), "threshold": thr, "features": list(bundle["features"]),
                "n_sessions_judged": int(len(s)), "n_excluded_test": len(excluded_test),
-               "n_unjudgeable": int(unj.sum()), "unjudgeable_sessions": s.loc[unj, "session"].tolist(),
+               "n_unjudgeable": int(unj.sum()), "max_idx": args.max_idx,
+               "n_skipped_files": n_skipped_files, "unjudgeable_sessions": s.loc[unj, "session"].tolist(),
                "final_rule": args.rule, "kept_sessions": keep,
                "rules": {r: {"label": rule_label(r, thr, args),
                              "kept_sessions": s.loc[s[f"include_{r}"], "session"].tolist(),
@@ -649,11 +693,11 @@ def main():
     if not args.no_plot:
         make_plots(s, pd.DataFrame(cand_rows), thr, args, out)
     if args.copy_root:
-        copy_root(s, "include", raw_dirs, out / "train_data_root", args.overwrite)
+        copy_root(s, "include", raw_dirs, out / "train_data_root", args.overwrite, args.max_idx)
         if args.copy_all_rules:
             for r in RULES:
                 if r != args.rule:
-                    copy_root(s, f"include_{r}", raw_dirs, out / f"train_data_root_{r}", args.overwrite)
+                    copy_root(s, f"include_{r}", raw_dirs, out / f"train_data_root_{r}", args.overwrite, args.max_idx)
 
     # ---- 콘솔 요약 ----
     pd.set_option("display.width", 160)
