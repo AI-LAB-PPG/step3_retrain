@@ -25,7 +25,6 @@
 !/beat_accuracy_real_test.py
 !/chunk_accuracy_real_test.py
 
-
 # 데이터 / 결과 폴더도 올리려면 폴더 이름 추가 (예시)
 !/train_selection/train_data_root/**
 !/retrain_model/**
